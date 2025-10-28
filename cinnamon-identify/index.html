@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="manifest" href="manifest.json">
+  <title>CINNAMON Identify</title>
+  <meta name="description" content="CINNAMON Identify - Super model triggers Plant Nutrient model when ILL is detected." />
+  <style>
+    :root{
+      --bg: #f6f8f9;
+      --card: #ffffff;
+      --muted: #6b7280;
+      --accent: #16a34a; /* green */
+      --accent-2: #059669;
+      --soft: #e6f4ea;
+      --border: #e6eef3;
+      --radius: 12px;
+      --shadow: 0 6px 18px rgba(16,24,40,0.06);
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      color-scheme: light;
+    }
+    html,body{height:100%;margin:0;background:var(--bg);color:#0f172a}
+    .container{
+      max-width:1200px;
+      margin:28px auto;
+      padding:18px;
+      box-sizing:border-box;
+    }
+    header{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      margin-bottom:18px;
+    }
+    header h1{font-size:20px;margin:0}
+    header .subtitle{color:var(--muted);font-size:13px;margin:0}
+
+    .layout{
+      display:grid;
+      grid-template-columns: 420px 1fr;
+      gap:18px;
+    }
+    @media (max-width:980px){ .layout{grid-template-columns:1fr} }
+
+    .card{
+      background:var(--card);
+      border-radius:var(--radius);
+      border:1px solid var(--border);
+      box-shadow:var(--shadow);
+      padding:14px;
+      box-sizing:border-box;
+    }
+
+    /* Left (webcam + upload) */
+    .left .controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+    .btn{padding:10px 12px;border-radius:10px;border:1px solid #d1d5db;background:white;cursor:pointer;font-weight:600}
+    .btn.primary{background:linear-gradient(90deg,var(--accent),var(--accent-2));color:white;border:transparent;box-shadow:0 6px 18px rgba(5,150,105,0.12)}
+    .btn.ghost{background:transparent;border:1px solid #e6eef3}
+    input[type=file]{display:none}
+
+    #webcam-wrap{border-radius:10px;overflow:hidden;background:var(--soft);border:1px solid var(--border);min-height:260px;display:flex;align-items:center;justify-content:center}
+
+    .drop{margin-top:12px;border:2px dashed #e6eef3;padding:12px;border-radius:10px;text-align:center;color:var(--muted)}
+
+    /* Right predictions */
+    .labels{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+    .label-row{display:flex;align-items:center;gap:12px;padding:10px;border-radius:10px;background:#fff;border:1px solid #f0f5f3}
+    .label-name{min-width:140px;font-weight:700}
+    .bar{flex:1;height:12px;border-radius:999px;background:#f3f7f6;position:relative;overflow:hidden;border:1px solid #eef6f0}
+    .bar > i{position:absolute;left:0;top:0;bottom:0;width:0%;display:block;border-radius:999px;transition:width 360ms cubic-bezier(.2,.9,.3,1)}
+    .bar > span{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-weight:700;font-size:12px}
+
+    .results{margin-top:12px;display:flex;flex-direction:column;gap:12px;max-height:360px;overflow:auto}
+
+    .img-card{display:flex;gap:12px;align-items:flex-start;padding:10px;border-radius:10px;border:1px solid #f0f5f3;background:white}
+    .thumb{width:64px;height:64px;object-fit:cover;border-radius:8px}
+
+    /* Plant analysis card style */
+    #plant-analysis{margin-top:12px;padding:12px;background:linear-gradient(180deg,#ffffff,#fbfffb);border-radius:10px;border:1px solid #eef8ee}
+
+    /* Bottom: controls & messages (scrolls naturally) */
+    .bottom-panel{margin-top:18px;display:flex;flex-direction:column;gap:12px}
+    .controls-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+    .control{background:white;padding:12px;border-radius:10px;border:1px solid #eef6f2;min-width:220px}
+    .control label{display:block;font-weight:700;margin-bottom:6px}
+    .small-muted{color:var(--muted);font-size:13px}
+    .range{width:100%}
+    .messages{background:white;padding:12px;border-radius:10px;border:1px solid #eef6f2;min-height:60px;max-height:160px;overflow:auto;font-size:13px;color:#0f172a}
+    .msg{padding:6px 8px;border-radius:8px;margin-bottom:6px;background:#fbfffb;border:1px solid #e6f7ea;color:#0f5132}
+    .msg.warn{background:#fff7ed;border:1px solid #ffecd1;color:#7a4300}
+    .msg.info{background:#eef2ff;border:1px solid #e6e8ff;color:#3730a3}
+    .muted-note{color:var(--muted);font-size:12px}
+
+    footer{margin-top:18px;text-align:center;color:var(--muted);font-size:13px}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>CINNAMON Identify</h1>
+        <p class="subtitle">🌿🌿🌿🌿🌿🌿🌿🌿🌿</p>
+      </div>
+      <div class="muted-note">🌱</div>
+    </header>
+
+    <div class="layout">
+      <!-- LEFT -->
+      <div class="card left">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <div style="font-weight:700">Camera & Upload</div>
+          <div class="small-muted">Use webcam or batch upload</div>
+        </div>
+
+        <div class="controls">
+          <button id="start-btn" class="btn primary">Start</button>
+          <button id="stop-btn" class="btn ghost">Stop</button>
+          <label for="file-input" class="btn">Select Images</label>
+          <button id="clear-btn" class="btn">Clear</button>
+          <button id="download-btn" class="btn">Download CSV</button>
+          <input id="file-input" type="file" accept="image/*" multiple />
+        </div>
+
+        <div id="webcam-wrap">
+          <div id="webcam-container">Webcam inactive</div>
+        </div>
+
+        <div class="drop" id="drop-area">Drag & drop images here (or click Select Images)</div>
+
+        <div style="margin-top:12px">
+          <div id="live-status" class="small-muted">Status messages appear below</div>
+        </div>
+      </div>
+
+      <!-- RIGHT -->
+      <div class="card right">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div style="font-weight:700">Super Model — Live Predictions</div>
+          <div class="small-muted">Top predictions from the running model</div>
+        </div>
+
+        <div id="label-container" class="labels" aria-live="polite"></div>
+
+        <hr style="border:none;border-top:1px solid #f1f5f6;margin:12px 0">
+
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div style="font-weight:700">Batch Results</div>
+          <div class="small-muted">Processed: <strong id="processed-count">0</strong></div>
+        </div>
+
+        <div id="results" class="results"></div>
+
+        <!-- Plant Nutrient Analysis card -->
+        <div id="plant-analysis" style="display:none;">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div style="font-weight:700">Plant Nutrient Analysis</div>
+            <div class="small-muted" id="plant-source">Source: —</div>
+          </div>
+          <div id="plant-labels" class="labels" style="margin-top:8px"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BOTTOM: controls & messages (scrolls naturally) -->
+    <div class="bottom-panel">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <div style="font-weight:700">Controls</div>
+          <div class="small-muted">Adjust thresholds & cooldown</div>
+        </div>
+
+        <div class="controls-row">
+          <div class="control">
+            <label for="super-threshold">Super model trigger threshold (%)</label>
+            <input id="super-threshold" class="range" type="range" min="50" max="99" value="80" />
+            <div class="small-muted" style="margin-top:8px">Current: <strong id="super-threshold-val">80%</strong></div>
+          </div>
+
+          <div class="control">
+            <label for="plant-threshold">Plant model highlight threshold (%)</label>
+            <input id="plant-threshold" class="range" type="range" min="40" max="99" value="70" />
+            <div class="small-muted" style="margin-top:8px">Current: <strong id="plant-threshold-val">70%</strong></div>
+          </div>
+
+          <div class="control">
+            <label for="cooldown">Cooldown between plant triggers (seconds)</label>
+            <input id="cooldown" class="range" type="range" min="1" max="30" value="5" />
+            <div class="small-muted" style="margin-top:8px">Current: <strong id="cooldown-val">5s</strong></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="font-weight:700;margin-bottom:8px">Messages</div>
+        <div id="messages" class="messages" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <footer></footer>
+  </div>
+
+  <!-- TensorFlow & Teachable Machine -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+
+  <script>
+    // ================= CONFIG =================
+    const SUPER_MODEL_URL = "https://teachablemachine.withgoogle.com/models/puHlKAv8Z/";
+    const PLANT_MODEL_URL = "https://teachablemachine.withgoogle.com/models/tU2RC2eZg/";
+    // Plant display labels fixed as required
+    const PLANT_LABELS = ["Potassium Deficiency", "Nitrogen Deficiency", "Phosphorus Deficiency"];
+
+    // State
+    let superModel = null, plantModel = null;
+    let superMax = 0, plantMax = 0;
+    let webcam = null, webcamPlaying = false, rafId = null;
+    let lastPlantRunAt = 0;
+    const messagesEl = document.getElementById('messages');
+    let allResults = [];
+
+    // DOM refs
+    const startBtn = document.getElementById('start-btn');
+    const stopBtn = document.getElementById('stop-btn');
+    const fileInput = document.getElementById('file-input');
+    const dropArea = document.getElementById('drop-area');
+    const labelRoot = document.getElementById('label-container');
+    const webcamContainer = document.getElementById('webcam-container');
+    const resultsEl = document.getElementById('results');
+    const processedCount = document.getElementById('processed-count');
+
+    const plantAnalysisCard = document.getElementById('plant-analysis');
+    const plantLabelsRoot = document.getElementById('plant-labels');
+    const plantSource = document.getElementById('plant-source');
+
+    const superThresholdInput = document.getElementById('super-threshold');
+    const plantThresholdInput = document.getElementById('plant-threshold');
+    const cooldownInput = document.getElementById('cooldown');
+
+    const superThresholdVal = document.getElementById('super-threshold-val');
+    const plantThresholdVal = document.getElementById('plant-threshold-val');
+    const cooldownVal = document.getElementById('cooldown-val');
+
+    const downloadBtn = document.getElementById('download-btn');
+    const clearBtn = document.getElementById('clear-btn');
+
+    // Display initial slider values
+    superThresholdVal.innerText = superThresholdInput.value + '%';
+    plantThresholdVal.innerText = plantThresholdInput.value + '%';
+    cooldownVal.innerText = cooldownInput.value + 's';
+
+    superThresholdInput.addEventListener('input', ()=> superThresholdVal.innerText = superThresholdInput.value + '%');
+    plantThresholdInput.addEventListener('input', ()=> plantThresholdVal.innerText = plantThresholdInput.value + '%');
+    cooldownInput.addEventListener('input', ()=> cooldownVal.innerText = cooldownInput.value + 's');
+
+    // Messages helper
+    function pushMessage(text, type='info'){
+      const m = document.createElement('div');
+      m.className = 'msg' + (type==='warn' ? ' warn' : type==='info' ? ' info' : '');
+      m.innerText = text;
+      messagesEl.prepend(m);
+      // keep only recent 50 messages
+      while(messagesEl.childElementCount > 50) messagesEl.removeChild(messagesEl.lastChild);
+    }
+
+    // Load both models (parallel)
+    async function loadModels(){
+      try{
+        pushMessage('Loading models...');
+        const [s,p] = await Promise.all([
+          tmImage.load(SUPER_MODEL_URL + 'model.json', SUPER_MODEL_URL + 'metadata.json'),
+          tmImage.load(PLANT_MODEL_URL + 'model.json', PLANT_MODEL_URL + 'metadata.json')
+        ]);
+        superModel = s; plantModel = p;
+        superMax = superModel.getTotalClasses();
+        plantMax = plantModel.getTotalClasses();
+        buildLiveLabels();
+        buildPlantLabelsPlaceholder();
+        pushMessage('Models loaded.');
+      }catch(err){
+        console.error(err);
+        pushMessage('Failed to load models (check network).', 'warn');
+        alert('Failed to load models. Check network or model URLs.');
+      }
+    }
+
+    // Setup label containers
+    function buildLiveLabels(){
+      labelRoot.innerHTML = '';
+      for(let i=0;i<superMax;i++){
+        const row = document.createElement('div'); row.className = 'label-row';
+        const name = document.createElement('div'); name.className = 'label-name'; name.innerText = '—';
+        const barWrap = document.createElement('div'); barWrap.className = 'bar'; const bar = document.createElement('i'); const pct = document.createElement('span'); pct.innerText='0%';
+        barWrap.appendChild(bar); barWrap.appendChild(pct);
+        row.appendChild(name); row.appendChild(barWrap); labelRoot.appendChild(row);
+      }
+    }
+
+    function buildPlantLabelsPlaceholder(){
+      plantLabelsRoot.innerHTML = '';
+      for(let i=0;i<3;i++){
+        const row = document.createElement('div'); row.className = 'label-row';
+        const name = document.createElement('div'); name.className = 'label-name'; name.innerText = PLANT_LABELS[i];
+        const barWrap = document.createElement('div'); barWrap.className = 'bar'; const bar = document.createElement('i'); const pct = document.createElement('span'); pct.innerText='0%';
+        barWrap.appendChild(bar); barWrap.appendChild(pct);
+        row.appendChild(name); row.appendChild(barWrap); plantLabelsRoot.appendChild(row);
+      }
+    }
+
+    // Webcam control
+    startBtn.addEventListener('click', async ()=>{
+      if(!superModel || !plantModel) await loadModels();
+      if(!webcamPlaying) startWebcam();
+    });
+    stopBtn.addEventListener('click', stopWebcam);
+
+    async function startWebcam(){
+      try{
+        webcam = new tmImage.Webcam(360,360,true);
+        await webcam.setup();
+        await webcam.play();
+        webcamContainer.innerHTML = '';
+        webcam.canvas.style.maxWidth = '100%';
+        webcamContainer.appendChild(webcam.canvas);
+        webcamPlaying = true;
+        pushMessage('Webcam started.');
+        webcamLoop();
+      }catch(err){
+        console.error(err);
+        pushMessage('Webcam access denied or not available.', 'warn');
+        alert('Webcam access denied or not available.');
+      }
+    }
+
+    function stopWebcam(){
+      if(webcam){
+        try{ webcam.stop(); }catch(e){}
+      }
+      webcamPlaying = false;
+      if(rafId) cancelAnimationFrame(rafId);
+      rafId = null;
+      webcamContainer.innerHTML = 'Webcam inactive';
+      pushMessage('Webcam stopped.');
+    }
+
+    async function webcamLoop(){
+      if(!webcamPlaying) return;
+      webcam.update();
+      try{
+        const preds = await superModel.predict(webcam.canvas);
+        renderLivePredictions(preds);
+        drawOverlay(preds);
+        maybeTriggerPlant(preds, webcam.canvas, 'Live webcam frame');
+      }catch(err){
+        console.error(err);
+      }
+      rafId = requestAnimationFrame(webcamLoop);
+    }
+
+    function drawOverlay(preds){
+      if(!webcam || !webcam.canvas) return;
+      const ctx = webcam.canvas.getContext('2d');
+      const sorted = preds.slice().sort((a,b)=>b.probability-a.probability);
+      const top = sorted[0];
+      const h = 36;
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      ctx.fillRect(0, webcam.canvas.height - h, webcam.canvas.width, h);
+      ctx.fillStyle = '#08311d';
+      ctx.font = '14px sans-serif';
+      const txt = top ? `${top.className}: ${(top.probability*100).toFixed(1)}%` : 'No prediction';
+      ctx.fillText(txt, 12, webcam.canvas.height - 12);
+    }
+
+    function renderLivePredictions(preds){
+      for(let i=0;i<preds.length;i++){
+        const row = labelRoot.children[i];
+        if(!row) continue;
+        const nameEl = row.querySelector('.label-name');
+        const barEl = row.querySelector('.bar > i');
+        const pctEl = row.querySelector('.bar > span');
+        const className = preds[i].className;
+        const prob = preds[i].probability;
+        const pct = Math.round(prob*100);
+        nameEl.innerText = className;
+        pctEl.innerText = pct + '%';
+        requestAnimationFrame(()=>{ barEl.style.width = pct + '%'; if(pct >= parseInt(superThresholdInput.value,10)){ barEl.style.background = 'linear-gradient(90deg,#16a34a,#059669)'; } else if(pct >= 40){ barEl.style.background = 'linear-gradient(90deg,#60a5fa,#6366f1)'; } else { barEl.style.background = '#e6eef3'; } });
+      }
+    }
+
+    // Decide whether to trigger plant model
+    async function maybeTriggerPlant(superPreds, sourceElement, sourceLabel){
+      // find class exactly 'ILL' (case-sensitive as user specified)
+      const found = superPreds.find(p => p.className === 'ILL');
+      const superThreshold = parseInt(superThresholdInput.value, 10) || 80;
+      const cooldownSec = parseInt(cooldownInput.value,10) || 5;
+      const cooldownMs = cooldownSec * 1000;
+      if(found && (found.probability*100) >= superThreshold){
+        const now = Date.now();
+        if(now - lastPlantRunAt <= cooldownMs){
+          const left = Math.ceil((cooldownMs - (now - lastPlantRunAt))/1000);
+          pushMessage(`ILL detected (${Math.round(found.probability*100)}%) — cooldown active (${left}s left)`, 'warn');
+          return;
+        }
+        lastPlantRunAt = now;
+        pushMessage(`ILL detected (${Math.round(found.probability*100)}%) — running plant nutrient analysis`);
+        try{
+          const plantPreds = await plantModel.predict(sourceElement);
+          showPlantResults(plantPreds, sourceLabel);
+          // record for CSV: map plant preds to custom labels
+          const mappedPlant = plantPreds.map((p, idx) => ({ className: PLANT_LABELS[idx] || p.className, probability: p.probability }));
+          allResults.push({ source: sourceLabel, super: superPreds.map(p=>({className:p.className, probability:p.probability})), plant: mappedPlant });
+        }catch(err){
+          console.error('Plant predict failed', err);
+          pushMessage('Plant model prediction failed.', 'warn');
+        }
+      }
+    }
+
+    // Show plant results in dedicated card
+    function showPlantResults(preds, sourceLabel){
+      plantAnalysisCard.style.display = 'block';
+      plantSource.innerText = 'Source: ' + sourceLabel;
+      for(let i=0;i<3;i++){
+        const p = preds[i] || { className: PLANT_LABELS[i] || ('Class ' + (i+1)), probability: 0 };
+        const row = plantLabelsRoot.children[i];
+        if(!row) continue;
+        const nameEl = row.querySelector('.label-name');
+        const barEl = row.querySelector('.bar > i');
+        const pctEl = row.querySelector('.bar > span');
+        // override displayed name with our fixed labels
+        nameEl.innerText = PLANT_LABELS[i] || p.className;
+        const pct = Math.round((p.probability || 0) * 100);
+        pctEl.innerText = pct + '%';
+        requestAnimationFrame(()=>{
+          barEl.style.width = pct + '%';
+          const highlight = pct >= parseInt(plantThresholdInput.value,10);
+          barEl.style.background = highlight ? 'linear-gradient(90deg,#16a34a,#059669)' : 'linear-gradient(90deg,#60a5fa,#6366f1)';
+        });
+      }
+    }
+
+    // ================= Batch handling =================
+    fileInput.addEventListener('change', async (e) => { if(e.target.files && e.target.files.length > 0) await handleFiles(e.target.files); });
+
+    ['dragenter','dragover'].forEach(evt => { dropArea.addEventListener(evt, (e)=>{ e.preventDefault(); dropArea.style.borderColor='#d1fae5'; }); });
+    ['dragleave','drop'].forEach(evt => { dropArea.addEventListener(evt, (e)=>{ e.preventDefault(); dropArea.style.borderColor=''; }); });
+    dropArea.addEventListener('drop', async (e)=>{ const f = e.dataTransfer.files && e.dataTransfer.files; if(f) await handleFiles(f); });
+
+    async function handleFiles(fileList){
+      if(!superModel || !plantModel) await loadModels();
+      const files = Array.from(fileList).filter(f => f.type && f.type.startsWith('image/'));
+      if(files.length === 0) return;
+      resultsEl.innerHTML = '';
+      allResults = [];
+      processedCount.innerText = '0';
+      pushMessage(`Processing ${files.length} files...`);
+      for(let i=0;i<files.length;i++){
+        const file = files[i];
+        processedCount.innerText = String(i+1);
+        try{
+          const objUrl = URL.createObjectURL(file);
+          const img = new Image(); img.src = objUrl; await img.decode();
+          // run super model
+          const superPreds = await superModel.predict(img);
+          // render card
+          renderImageResult(file.name, superPreds, img.src);
+          // check for ILL trigger and run plant if needed
+          const found = superPreds.find(p => p.className === 'ILL');
+          const superThreshold = parseInt(superThresholdInput.value,10) || 80;
+          let plantMapped = null;
+          if(found && (found.probability*100) >= superThreshold){
+            pushMessage(`ILL detected in ${file.name} (${Math.round(found.probability*100)}%) — running plant analysis`);
+            try{
+              const plantPreds = await plantModel.predict(img);
+              const mapped = plantPreds.map((p, idx) => ({ className: PLANT_LABELS[idx] || p.className, probability: p.probability }));
+              plantMapped = mapped;
+              // update card with plant preds
+              updateCardWithPlant(file.name, mapped);
+            }catch(err){
+              console.error('plant predict file failed', err);
+              pushMessage(`Plant analysis failed for ${file.name}`, 'warn');
+            }
+          } else {
+            pushMessage(`No ILL trigger for ${file.name}`);
+          }
+          allResults.push({ filename: file.name, super: superPreds.map(p=>({className:p.className, probability:p.probability})), plant: plantMapped });
+          URL.revokeObjectURL(objUrl);
+        }catch(err){
+          console.error('file processing error', err);
+          pushMessage(`Failed to process ${file.name}`, 'warn');
+        }
+      }
+      pushMessage('Batch processing complete.');
+    }
+
+    function renderImageResult(filename, superPreds, imgSrc){
+      const card = document.createElement('div'); card.className = 'img-card';
+      const left = document.createElement('div'); left.style.flex = '0 0 auto';
+      const img = document.createElement('img'); img.src = imgSrc || ''; img.className = 'thumb';
+      left.appendChild(img);
+      const right = document.createElement('div'); right.style.flex = '1 1 auto';
+      const title = document.createElement('div'); title.style.fontWeight = '700'; title.innerText = filename;
+      right.appendChild(title);
+      const supTitle = document.createElement('div'); supTitle.style.marginTop = '8px'; supTitle.style.fontWeight = '600'; supTitle.style.fontSize = '13px'; supTitle.innerText = 'Super predictions';
+      right.appendChild(supTitle);
+      for(let i=0;i<superPreds.length;i++){
+        const p = superPreds[i];
+        const row = document.createElement('div'); row.className = 'label-row';
+        const name = document.createElement('div'); name.className = 'label-name'; name.innerText = p.className;
+        const barWrap = document.createElement('div'); barWrap.className = 'bar';
+        const bar = document.createElement('i'); const pct = document.createElement('span'); const percent = Math.round((p.probability || 0) * 100);
+        pct.innerText = percent + '%'; barWrap.appendChild(bar); barWrap.appendChild(pct);
+        row.appendChild(name); row.appendChild(barWrap); right.appendChild(row);
+        requestAnimationFrame(()=>{ bar.style.width = percent + '%'; if(percent >= parseInt(superThresholdInput.value,10)){ bar.style.background = 'linear-gradient(90deg,#16a34a,#059669)'; } else if(percent >= 40){ bar.style.background = 'linear-gradient(90deg,#60a5fa,#6366f1)'; } else { bar.style.background = '#e6eef3'; } });
+      }
+      // add placeholder for plant results (updated later if run)
+      const plantPlaceholder = document.createElement('div'); plantPlaceholder.className = 'plant-placeholder';
+      plantPlaceholder.style.marginTop = '8px';
+      plantPlaceholder.innerHTML = '<div style="font-weight:600;margin-bottom:6px">Plant nutrient results</div><div class="small-muted">Not run</div>';
+      right.appendChild(plantPlaceholder);
+
+      card.appendChild(left); card.appendChild(right);
+      resultsEl.appendChild(card);
+    }
+
+    function updateCardWithPlant(filename, mappedPlant){
+      // find the card by filename in resultsEl and update its plant placeholder
+      const cards = Array.from(resultsEl.children);
+      for(const card of cards){
+        const title = card.querySelector('div > div[style*="font-weight: 700"]');
+        // fallback: title may be first strong element - use textContent of first right column header
+        const nameEl = card.querySelector('div div');
+        const right = card.querySelector('div:nth-child(2)');
+        if(!right) continue;
+        const titleEl = right.querySelector('div');
+        if(titleEl && titleEl.innerText === filename){
+          // replace plant placeholder
+          const placeholder = right.querySelector('.plant-placeholder');
+          if(placeholder){
+            placeholder.innerHTML = '';
+            const pTitle = document.createElement('div'); pTitle.style.fontWeight = '600'; pTitle.style.marginBottom = '6px'; pTitle.innerText = 'Plant nutrient results';
+            placeholder.appendChild(pTitle);
+            for(let i=0;i<mappedPlant.length;i++){
+              const p = mappedPlant[i];
+              const row = document.createElement('div'); row.className = 'label-row';
+              const name = document.createElement('div'); name.className = 'label-name'; name.innerText = p.className;
+              const barWrap = document.createElement('div'); barWrap.className = 'bar';
+              const bar = document.createElement('i'); const pct = document.createElement('span'); const percent = Math.round((p.probability || 0)*100);
+              pct.innerText = percent + '%'; barWrap.appendChild(bar); barWrap.appendChild(pct);
+              row.appendChild(name); row.appendChild(barWrap); placeholder.appendChild(row);
+              requestAnimationFrame(()=>{ bar.style.width = percent + '%'; const highlight = percent >= parseInt(plantThresholdInput.value,10); bar.style.background = highlight ? 'linear-gradient(90deg,#16a34a,#059669)' : 'linear-gradient(90deg,#60a5fa,#6366f1)'; });
+            }
+          }
+          break;
+        }
+      }
+    }
+
+    // CSV download
+    downloadBtn.addEventListener('click', ()=>{
+      if(allResults.length === 0){ pushMessage('No results to download.', 'warn'); alert('No results to download'); return; }
+      let csv = 'Source/Filename,SuperClass,SuperProb,PlantClass,PlantProb\n';
+      allResults.forEach(r=>{
+        if(r.filename){
+          // from batch
+          const fn = r.filename;
+          r.super.forEach((s, idx) => {
+            const p = (r.plant && r.plant[idx]) ? r.plant[idx] : { className:'', probability:0 };
+            csv += `${escapeCsv(fn)},${escapeCsv(s.className)},${(s.probability*100).toFixed(2)}%,${escapeCsv(p.className)},${(p.probability*100).toFixed(2)}%\n`;
+          });
+        } else {
+          // live captures are pushed with source label
+          const src = r.source || 'Live';
+          r.super.forEach((s, idx) => {
+            const p = (r.plant && r.plant[idx]) ? r.plant[idx] : { className:'', probability:0 };
+            csv += `${escapeCsv(src)},${escapeCsv(s.className)},${(s.probability*100).toFixed(2)}%,${escapeCsv(p.className)},${(p.probability*100).toFixed(2)}%\n`;
+          });
+        }
+      });
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'cinnamon_results.csv'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+      pushMessage('CSV downloaded.');
+    });
+
+    clearBtn.addEventListener('click', ()=>{ resultsEl.innerHTML = ''; allResults = []; processedCount.innerText = '0'; plantAnalysisCard.style.display = 'none'; pushMessage('Results cleared.'); });
+
+    function escapeCsv(val){
+      if(val === undefined || val === null) return '';
+      const s = String(val);
+      if(s.includes(',') || s.includes('"') || s.includes('\n')) return '"' + s.replace(/"/g, '""') + '"';
+      return s;
+    }
+
+    // Small UX: clicking result thumbnail opens it
+    resultsEl.addEventListener('click', (e)=>{
+      const img = e.target.closest('.img-card');
+      if(!img) return;
+      const imgTag = img.querySelector('img.thumb');
+      if(imgTag && imgTag.src) window.open(imgTag.src, '_blank');
+    });
+
+    // Accessibility: space toggles webcam
+    document.addEventListener('keydown', (e)=>{
+      if(e.key === ' ' && document.activeElement.tagName !== 'INPUT'){
+        e.preventDefault();
+        if(webcamPlaying) stopWebcam(); else startBtn.click();
+      }
+    });
+
+    // Preload models
+    loadModels();
+
+    // Provide user feedback on load
+    pushMessage('Ready. Load models and start webcam or upload images.');
+  </script>
+</body>
+</html>

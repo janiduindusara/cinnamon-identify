@@ -1,0 +1,11 @@
+{
+  "name": "CINNAMON Identify",
+  "short_name": "CINNAMON",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#16a34a",
+  "icons": [
+    { "src": "icon.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
